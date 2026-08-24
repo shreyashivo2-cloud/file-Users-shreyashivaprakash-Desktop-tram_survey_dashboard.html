@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edgbaston Tramline Extension — Survey Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#F2F4F7;
+  --panel:#FFFFFF;
+  --line:#E1E5EA;
+  --ink:#131A24;
+  --muted:#5B6472;
+  --muted2:#88919C;
+  --blue:#0072B2;
+  --blue-deep:#00507D;
+  --amber:#E69F00;
+  --green:#009E73;
+  --pink:#CC79A7;
+  --sky:#56B4E9;
+  --vermilion:#D55E00;
+  --yellow:#F0E442;
+  --gray:#999999;
+  --lowconf:#D55E00;
+  --radius:12px;
+  --shadow: 0 1px 2px rgba(19,26,36,.04), 0 4px 14px rgba(19,26,36,.05);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+::selection{background:var(--blue);color:#fff;}
+
+.wrap{max-width:1320px;margin:0 auto;padding:0 24px 80px;}
+
+/* ---------- Header ---------- */
+.topband{
+  background:var(--ink);
+  color:#fff;
+  padding:10px 0;
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;
+  letter-spacing:.06em;
+  overflow:hidden;
+  white-space:nowrap;
+  border-bottom:3px solid var(--amber);
+}
+.topband .marquee{
+  display:inline-block;
+  padding-left:100%;
+  animation: scrollLeft 32s linear infinite;
+}
+@keyframes scrollLeft{
+  from{transform:translateX(0);}
+  to{transform:translateX(-100%);}
+}
+.topband span.sep{color:var(--amber); margin:0 14px;}
+
+header.hero{
+  padding:44px 0 28px;
+}
+.eyebrow{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--blue-deep);
+  font-weight:600;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block;}
+h1.title{
+  font-family:'Oswald',sans-serif;
+  font-weight:700;
+  font-size:clamp(32px,4.4vw,54px);
+  letter-spacing:.005em;
+  margin:8px 0 6px;
+  line-height:1.02;
+  text-transform:uppercase;
+}
+h1.title em{
+  font-style:normal;
+  color:var(--blue);
+}
+p.subtitle{
+  color:var(--muted);
+  font-size:16px;
+  max-width:680px;
+  margin:0;
+  line-height:1.5;
+}
+
+/* ---------- Line diagram nav (signature element) ---------- */
+.linemap{
+  position:relative;
+  margin:34px 0 8px;
+  padding:22px 6px 10px;
+}
+.linemap .track{
+  position:absolute;
+  top:34px; left:22px; right:22px;
+  height:4px;
+  background:linear-gradient(90deg, var(--blue) 0%, var(--blue) 100%);
+  border-radius:2px;
+  z-index:0;
+}
+.linemap .stops{
+  position:relative;
+  display:flex;
+  justify-content:space-between;
+  z-index:1;
+}
+.linemap .stop{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  cursor:pointer;
+  background:none;
+  border:none;
+  font-family:inherit;
+  width:110px;
+  padding:0;
+}
+.linemap .stop .node{
+  width:22px;height:22px;
+  border-radius:50%;
+  background:#fff;
+  border:4px solid var(--blue);
+  transition:transform .15s ease, background .15s ease;
+}
+.linemap .stop:hover .node{transform:scale(1.15);}
+.linemap .stop .label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:11px;
+  text-align:center;
+  color:var(--muted);
+  line-height:1.3;
+  letter-spacing:.02em;
+}
+.linemap .stop .num{
+  color:var(--ink);
+  font-weight:600;
+}
+
+/* ---------- Filter bar ---------- */
+.filterbar{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:18px 22px;
+  margin:26px 0 22px;
+}
+.filterbar-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:14px;
+}
+.filterbar-top .ft-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--muted);
+  font-weight:600;
+}
+.reset-btn{
+  font-family:'Inter',sans-serif;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--blue-deep);
+  background:#EAF3FA;
+  border:1px solid #CFE4F2;
+  border-radius:7px;
+  padding:6px 12px;
+  cursor:pointer;
+  transition:background .15s;
+}
+.reset-btn:hover{background:#DCEBF6;}
+.filter-groups{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:18px;
+}
+.filter-group h4{
+  margin:0 0 8px;
+  font-size:11.5px;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:var(--muted2);
+  font-weight:700;
+}
+.chips{display:flex; flex-wrap:wrap; gap:6px;}
+.chip{
+  font-size:12.5px;
+  padding:5px 10px;
+  border-radius:20px;
+  border:1px solid var(--line);
+  background:#FAFBFC;
+  color:var(--muted);
+  cursor:pointer;
+  user-select:none;
+  transition:all .12s ease;
+  white-space:nowrap;
+}
+.chip:hover{border-color:var(--blue); color:var(--blue-deep);}
+.chip.active{
+  background:var(--blue);
+  border-color:var(--blue);
+  color:#fff;
+  font-weight:600;
+}
+.chip .chip-n{opacity:.7; font-size:11px; margin-left:3px;}
+
+/* ---------- KPI strip ---------- */
+.kpi-strip{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:1px;
+  background:var(--line);
+  border-radius:var(--radius);
+  overflow:hidden;
+  border:1px solid var(--line);
+  box-shadow:var(--shadow);
+  margin-bottom:34px;
+}
+.kpi{
+  background:var(--ink);
+  color:#fff;
+  padding:18px 18px 16px;
+  position:relative;
+}
+.kpi:nth-child(1){background:var(--ink);}
+.kpi-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10.5px;
+  text-transform:uppercase;
+  letter-spacing:.09em;
+  color:#9AA5B3;
+  margin-bottom:8px;
+}
+.kpi-value{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:30px;
+  font-weight:600;
+  letter-spacing:-.01em;
+  color:#fff;
+  font-variant-numeric:tabular-nums;
+}
+.kpi-value .kpi-unit{font-size:15px; color:var(--amber); margin-left:2px;}
+.kpi-sub{font-size:11px; color:#7A8494; margin-top:4px;}
+
+/* ---------- Sections & panels ---------- */
+section.panel-section{
+  margin:56px 0;
+  scroll-margin-top:24px;
+}
+.section-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-bottom:16px;
+  border-bottom:2px solid var(--ink);
+  padding-bottom:10px;
+}
+.section-head .sh-left{display:flex; align-items:baseline; gap:12px;}
+.section-num{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:13px;
+  color:var(--blue);
+  font-weight:600;
+}
+.section-title{
+  font-family:'Oswald',sans-serif;
+  font-size:22px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.01em;
+}
+.section-desc{
+  color:var(--muted);
+  font-size:13.5px;
+  max-width:460px;
+  text-align:right;
+}
+
+.toggle-row{
+  display:flex;
+  gap:6px;
+  margin-bottom:16px;
+}
+.toggle-btn{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;
+  font-weight:600;
+  padding:7px 14px;
+  border-radius:7px;
+  border:1px solid var(--line);
+  background:#fff;
+  color:var(--muted);
+  cursor:pointer;
+  transition:all .12s;
+}
+.toggle-btn:hover{border-color:var(--blue);}
+.toggle-btn.active{
+  background:var(--ink);
+  border-color:var(--ink);
+  color:#fff;
+}
+
+.panel{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:22px 24px 20px;
+}
+.panel + .interpret{margin-top:14px;}
+.grid-2{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+.grid-2 .panel{min-width:0;}
+
+.interpret{
+  font-size:14px;
+  line-height:1.6;
+  color:var(--muted);
+  background:#FBFCFD;
+  border-left:3px solid var(--blue);
+  padding:12px 16px;
+  border-radius:0 8px 8px 0;
+}
+.interpret b{color:var(--ink);}
+.interpret .flag{color:var(--lowconf); font-weight:600;}
+
+.chart-canvas-wrap{position:relative; width:100%;}
+.empty-state{
+  padding:40px 20px;
+  text-align:center;
+  color:var(--muted2);
+  font-size:13.5px;
+  font-family:'IBM Plex Mono',monospace;
+}
+
+/* ---------- Demographic mini bars ---------- */
+.demo-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:18px;
+}
+.demo-card h5{
+  margin:0 0 10px;
+  font-size:12px;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  color:var(--muted2);
+  font-weight:700;
+}
+.demo-bar-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:6px;
+  font-size:12px;
+}
+.demo-bar-row .db-label{
+  width:88px;
+  flex-shrink:0;
+  color:var(--muted);
+  text-align:right;
+  font-size:11px;
+  line-height:1.25;
+}
+.demo-bar-row .db-track{
+  flex:1;
+  background:#EEF1F4;
+  border-radius:4px;
+  height:14px;
+  overflow:hidden;
+  position:relative;
+}
+.demo-bar-row .db-fill{
+  height:100%;
+  background:var(--blue);
+  border-radius:4px;
+  transition:width .3s ease;
+}
+.demo-bar-row .db-fill.low{background:var(--lowconf);}
+.demo-bar-row .db-n{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10.5px;
+  color:var(--muted2);
+  width:38px;
+}
+
+/* ---------- Heatmap ---------- */
+.heatmap-wrap{overflow-x:auto;}
+table.heatmap{
+  border-collapse:collapse;
+  font-size:12px;
+  width:100%;
+}
+table.heatmap th, table.heatmap td{
+  padding:7px 8px;
+  text-align:center;
+  white-space:nowrap;
+}
+table.heatmap th{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10.5px;
+  font-weight:600;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:.02em;
+}
+table.heatmap th.rowhead{
+  text-align:right;
+  font-family:'Inter',sans-serif;
+  font-size:12px;
+  color:var(--ink);
+  font-weight:600;
+  white-space:nowrap;
+  padding-right:12px;
+}
+table.heatmap td.cell{
+  font-family:'IBM Plex Mono',monospace;
+  font-weight:600;
+  border-radius:4px;
+  position:relative;
+}
+table.heatmap td.cell .lowflag{
+  position:absolute; top:2px; right:4px; font-size:9px; color:var(--vermilion);
+}
+.legend-scale{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:14px;
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10.5px;
+  color:var(--muted);
+}
+.legend-scale .bar{
+  flex:1;
+  max-width:220px;
+  height:10px;
+  border-radius:5px;
+}
+
+/* ---------- Priorities legend chips ---------- */
+.legend-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:14px;
+  justify-content:center;
+}
+.legend-chips .lc{
+  display:flex; align-items:center; gap:6px;
+  font-size:12px; color:var(--muted);
+  font-family:'Inter',sans-serif;
+}
+.legend-chips .sw{width:11px;height:11px;border-radius:3px;flex-shrink:0;}
+
+footer.foot{
+  margin-top:70px;
+  padding-top:24px;
+  border-top:1px solid var(--line);
+  color:var(--muted2);
+  font-size:12px;
+  font-family:'IBM Plex Mono',monospace;
+  line-height:1.7;
+}
+
+@media (max-width:980px){
+  .filter-groups{grid-template-columns:repeat(2,1fr);}
+  .kpi-strip{grid-template-columns:repeat(2,1fr);}
+  .demo-grid{grid-template-columns:repeat(2,1fr);}
+  .grid-2{grid-template-columns:1fr;}
+  .linemap .stops{flex-wrap:wrap; gap:16px 4px; justify-content:center;}
+  .linemap .track{display:none;}
+  .section-desc{text-align:left;}
+}
+
+</style>
+</head>
+<body>
+
+<div class="topband"><div class="marquee">EDGBASTON TRAM EXTENSION SURVEY <span class="sep">//</span> n=183 RESPONDENTS <span class="sep">//</span> CROSS-SECTIONAL CONVENIENCE SAMPLE <span class="sep">//</span> ALL FIGURES DESCRIPTIVE, NOT CAUSAL <span class="sep">//</span> EDGBASTON TRAM EXTENSION SURVEY <span class="sep">//</span> n=183 RESPONDENTS <span class="sep">//</span> CROSS-SECTIONAL CONVENIENCE SAMPLE <span class="sep">//</span> ALL FIGURES DESCRIPTIVE, NOT CAUSAL <span class="sep">//</span></div></div>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow"><span class="dot"></span>TRAVEL BEHAVIOUR &amp; ATTITUDE SURVEY</div>
+  <h1 class="title">Who rides the <em>tram</em>, and who wants <em>more</em> of it</h1>
+  <p class="subtitle">An interactive breakdown of demographics, mode choice and attitudes toward the Edgbaston tramline extension. Filter by age, gender, employment or income — every chart below updates live.</p>
+</header>
+
+<nav class="linemap" aria-label="Section navigation">
+  <div class="track"></div>
+  <div class="stops">
+    <button class="stop" onclick="document.getElementById('sec1').scrollIntoView({behavior:'smooth'})"><div class="node"></div><div class="label"><span class="num">01</span><br>Demographics</div></button>
+    <button class="stop" onclick="document.getElementById('sec2').scrollIntoView({behavior:'smooth'})"><div class="node"></div><div class="label"><span class="num">02</span><br>Mode by group</div></button>
+    <button class="stop" onclick="document.getElementById('sec3').scrollIntoView({behavior:'smooth'})"><div class="node"></div><div class="label"><span class="num">03</span><br>Attitudes</div></button>
+    <button class="stop" onclick="document.getElementById('sec4').scrollIntoView({behavior:'smooth'})"><div class="node"></div><div class="label"><span class="num">04</span><br>Support</div></button>
+    <button class="stop" onclick="document.getElementById('sec5').scrollIntoView({behavior:'smooth'})"><div class="node"></div><div class="label"><span class="num">05</span><br>Priorities</div></button>
+    <button class="stop" onclick="document.getElementById('sec6').scrollIntoView({behavior:'smooth'})"><div class="node"></div><div class="label"><span class="num">06</span><br>Income &amp; mode</div></button>
+  </div>
+</nav>
+
+<div class="filterbar">
+  <div class="filterbar-top">
+    <div class="ft-label">▾ Filter respondents</div>
+    <button class="reset-btn" id="reset-filters">Reset all filters</button>
+  </div>
+  <div class="filter-groups">
+    <div class="filter-group"><h4>Age group</h4><div class="chips" id="chips-age"></div></div>
+    <div class="filter-group"><h4>Gender</h4><div class="chips" id="chips-gender"></div></div>
+    <div class="filter-group"><h4>Employment</h4><div class="chips" id="chips-employment"></div></div>
+    <div class="filter-group"><h4>Income</h4><div class="chips" id="chips-income"></div></div>
+  </div>
+</div>
+
+<div class="kpi-strip" id="kpi-strip"></div>
+
+<section class="panel-section" id="sec1">
+  <div class="section-head">
+    <div class="sh-left"><span class="section-num">01</span><span class="section-title">Demographic profile</span></div>
+    <div class="section-desc">Who answered the survey, and how that compares to Edgbaston's wider population.</div>
+  </div>
+  <div class="panel"><div class="demo-grid" id="demo-grid"></div></div>
+  <div class="interpret" id="demo-interpret"></div>
+</section>
+
+<section class="panel-section" id="sec2">
+  <div class="section-head">
+    <div class="sh-left"><span class="section-num">02</span><span class="section-title">Primary mode by group</span></div>
+    <div class="section-desc">Row % of each subgroup using each travel mode as primary. Toggle the comparison dimension.</div>
+  </div>
+  <div class="toggle-row" id="mode-toggle">
+    <button class="toggle-btn active" data-val="age">Age group</button>
+    <button class="toggle-btn" data-val="gender">Gender</button>
+    <button class="toggle-btn" data-val="employment">Employment</button>
+  </div>
+  <div class="panel"><div class="heatmap-wrap" id="mode-heatmap"></div></div>
+  <div class="interpret" id="mode-interpret"></div>
+</section>
+
+<section class="panel-section" id="sec3">
+  <div class="section-head">
+    <div class="sh-left"><span class="section-num">03</span><span class="section-title">Attitude statement scores</span></div>
+    <div class="section-desc">Mean Likert score (1=strongly disagree, 5=strongly agree) per statement, by group.</div>
+  </div>
+  <div class="toggle-row" id="likert-toggle">
+    <button class="toggle-btn active" data-val="age">Age group</button>
+    <button class="toggle-btn" data-val="employment">Employment</button>
+  </div>
+  <div class="panel">
+    <div class="heatmap-wrap" id="likert-heatmap"></div>
+    <div class="legend-chips" id="likert-legend"></div>
+  </div>
+  <div class="interpret" id="likert-interpret"></div>
+</section>
+
+<section class="panel-section" id="sec4">
+  <div class="section-head">
+    <div class="sh-left"><span class="section-num">04</span><span class="section-title">Support for further extensions</span></div>
+    <div class="section-desc">Share of each subgroup by support level for extending the tram further.</div>
+  </div>
+  <div class="grid-2">
+    <div class="panel"><div class="chart-canvas-wrap" style="height:320px"><canvas id="support-age-chart"></canvas></div></div>
+    <div class="panel"><div class="chart-canvas-wrap" style="height:320px"><canvas id="support-income-chart"></canvas></div></div>
+  </div>
+  <div class="interpret" id="support-interpret"></div>
+</section>
+
+<section class="panel-section" id="sec5">
+  <div class="section-head">
+    <div class="sh-left"><span class="section-num">05</span><span class="section-title">Top improvement priorities</span></div>
+    <div class="section-desc">% of each age group selecting each priority (multi-select, up to 3 per respondent).</div>
+  </div>
+  <div class="panel">
+    <div class="chart-canvas-wrap" style="height:380px"><canvas id="priorities-chart"></canvas></div>
+    <div class="legend-chips" id="priorities-legend"></div>
+  </div>
+  <div class="interpret" id="priorities-interpret"></div>
+</section>
+
+<section class="panel-section" id="sec6">
+  <div class="section-head">
+    <div class="sh-left"><span class="section-num">06</span><span class="section-title">Income &amp; mode reliance</span></div>
+    <div class="section-desc">Primary mode group by household income band.</div>
+  </div>
+  <div class="panel"><div class="chart-canvas-wrap" style="height:360px"><canvas id="income-mode-chart"></canvas></div></div>
+  <div class="interpret" id="income-interpret"></div>
+</section>
+
+<footer class="foot">
+  DATA HANDLING — -99 codes in age/gender/employment/mode/income excluded from category counts and reported as missing. Multi-select fields split into individual response counts.
+  Likert items (9 statements) treated as ordinal. Subgroups with n&lt;10 flagged (*) throughout, never dropped. All results are descriptive, cross-sectional and non-causal.
+</footer>
+
+</div>
+
+<script>
+const RAW = [{"age": "25\u201334", "gender": "Female", "employment": "Unemployed", "mode": "Walking", "income": null, "likert": [4, 4, 4, 4, 4, 4, 4, 4, 4], "support": "Neutral", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 2, 3, 3, 2, 2, 2, 3, 4], "support": "Yes \u2013 strongly support", "priorities": ["Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities"]}, {"age": "18\u201324", "gender": "Prefer not to say", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [1, 3, 3, 2, 1, 1, 2, 1, 5], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "25\u201334", "gender": "Prefer not to say", "employment": "Student", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [3, 3, 3, 2, 3, 3, 1, 1, 1], "support": "Neutral", "priorities": ["Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Prefer not to say", "employment": "Student", "mode": "Tram", "income": "> \u00a3100,000", "likert": [3, 3, 3, 2, 1, 2, 2, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Train", "income": "\u00a320,000-\u00a339,999", "likert": [4, 4, 3, 3, 2, 4, 1, 2, 5], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "\u00a340,000-\u00a359,999", "likert": [4, 4, 1, 3, 2, 2, 2, 3, 1], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "More real-time information screens", "Reduced fares"]}, {"age": "35\u201344", "gender": "Male", "employment": "Student", "mode": "Car (Passenger)", "income": "Prefer not to say", "likert": [3, 3, 1, 3, 3, 4, 3, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "More real-time information screens", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [4, 1, 4, 2, 4, 1, 1, 2, 2], "support": "Neutral", "priorities": ["Extended operating hours", "Cleaner stops and vehicles", "Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [5, 3, 2, 2, 2, 2, 1, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [5, 4, 1, 1, 3, 2, 2, 2, 3], "support": "Neutral", "priorities": ["More frequent services", "More real-time information screens", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Train", "income": "\u00a320,000-\u00a339,999", "likert": [4, 4, 4, 3, 1, 3, 3, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours"]}, {"age": "18\u201324", "gender": "Female", "employment": "Employed full time", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [5, 4, 3, 2, 2, 4, 3, 3, 3], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "Prefer not to say", "likert": [3, 4, 2, 3, 3, 3, 3, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [5, 1, 4, 3, 3, 3, 1, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [5, 3, 1, 4, 1, 2, 1, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "< \u00a320,000", "likert": [3, 5, 1, 1, 2, 5, 3, 1, 3], "support": "Neutral", "priorities": ["More frequent services", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "65 and above", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "< \u00a320,000", "likert": [4, 4, 3, 1, 2, 3, 1, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [5, 4, 2, 1, 3, 2, 3, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "Better integration with buses/trains/cycling"]}, {"age": "55\u201364", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "< \u00a320,000", "likert": [1, 2, 3, 3, 3, 4, 1, 3, 4], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Prefer not to say", "employment": "Employed full time", "mode": "Walking", "income": "Prefer not to say", "likert": [5, 4, 3, 2, 1, 3, 4, 3, 2], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Improved accessibility for people with disabilities"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "\u00a340,000-\u00a359,999", "likert": [5, 3, 3, 3, 2, 3, 2, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "35\u201344", "gender": "Male", "employment": "Student", "mode": "Car (Passenger)", "income": "Prefer not to say", "likert": [5, 3, 1, 4, 3, 2, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "More real-time information screens", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "> \u00a3100,000", "likert": [1, 2, 1, 1, 1, 2, 3, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "45\u201354", "gender": "Male", "employment": "Prefer not to say", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [5, 3, 1, 3, 3, 3, 1, 2, 1], "support": "Neutral", "priorities": ["More frequent services", "Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Bus", "income": "\u00a320,000-\u00a339,999", "likert": [5, 3, 2, 2, 3, 2, 2, 2, 1], "support": "Neutral", "priorities": ["More frequent services", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Unemployed", "mode": "Train", "income": "Prefer not to say", "likert": [5, 4, 1, 3, 3, 3, 4, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Reduced fares"]}, {"age": "45\u201354", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "\u00a340,000-\u00a359,999", "likert": [1, 3, 3, 1, 2, 3, 4, 2, 2], "support": "Neutral", "priorities": ["Enhanced security/police presence"]}, {"age": "45\u201354", "gender": "Male", "employment": "Self employed", "mode": "Car (Passenger)", "income": "> \u00a3100,000", "likert": [4, 3, 3, 4, 4, 2, 2, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Cleaner stops and vehicles", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "\u00a380,000-\u00a399,999", "likert": [4, 3, 2, 4, 1, 2, 1, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "\u00a320,000-\u00a339,999", "likert": [3, 4, 3, 2, 3, 2, 3, 4, 3], "support": "Neutral", "priorities": ["More real-time information screens"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 3, 2, 3, 3, 5, 1, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "\u00a340,000-\u00a359,999", "likert": [3, 5, 1, 3, 1, 2, 2, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "35\u201344", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [1, 3, 2, 3, 2, 3, 2, 3, 1], "support": "Neutral", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "35\u201344", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [3, 4, 3, 3, 1, 5, 1, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 2, 3, 3, 2, 1, 3, 2, 2], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "25\u201334", "gender": "Female", "employment": "Employed full time", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [5, 1, 2, 1, 1, 3, 2, 4, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "< \u00a320,000", "likert": [4, 3, 1, 3, 3, 1, 1, 4, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "\u00a320,000-\u00a339,999", "likert": [5, 4, 2, 2, 3, 3, 1, 2, 1], "support": "Neutral", "priorities": ["Extended operating hours", "More real-time information screens", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "< \u00a320,000", "likert": [1, 2, 2, 3, 3, 1, 2, 5, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "55\u201364", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 3, 3, 1, 3, 3, 2, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "18\u201324", "gender": "Female", "employment": "Employed full time", "mode": "Walking", "income": "Prefer not to say", "likert": [2, 2, 1, 2, 2, 3, 4, 3, 1], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 4, 4, 3, 4, 1, 1, 3, 3], "support": "Neutral", "priorities": ["Enhanced security/police presence", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed part time", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 4, 2, 3, 3, 1, 1, 1, 4], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "35\u201344", "gender": "Female", "employment": "Retired", "mode": "Tram", "income": "Prefer not to say", "likert": [5, 3, 4, 3, 1, 3, 1, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [4, 1, 4, 1, 2, 1, 2, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities"]}, {"age": "Prefer not to say", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [4, 4, 3, 1, 2, 4, 2, 1, 3], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Car (Passenger)", "income": "< \u00a320,000", "likert": [3, 3, 3, 3, 1, 1, 2, 1, 1], "support": "Neutral", "priorities": ["Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "\u00a320,000-\u00a339,999", "likert": [2, 1, 2, 3, 3, 3, 1, 3, 3], "support": "No needed", "priorities": ["More frequent services", "Extended operating hours", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "55\u201364", "gender": "Male", "employment": "Student", "mode": "Car (Driver)", "income": "\u00a340,000-\u00a359,999", "likert": [1, 2, 2, 2, 3, 3, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "Prefer not to say", "likert": [5, 3, 3, 3, 4, 3, 1, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "Prefer not to say", "likert": [1, 4, 2, 4, 3, 2, 3, 1, 3], "support": "No current line has too many issues", "priorities": ["More frequent services"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [5, 5, 1, 1, 1, 2, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [1, 3, 1, 2, 1, 1, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "\u00a320,000-\u00a339,999", "likert": [5, 2, 5, 2, 2, 2, 3, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Improved accessibility for people with disabilities"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "< \u00a320,000", "likert": [5, 2, 3, 2, 1, 2, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 2, 3, 4, 4, 3, 1, 2, 4], "support": "Neutral", "priorities": ["Extended operating hours"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Train", "income": "Prefer not to say", "likert": [3, 4, 2, 2, 4, 2, 3, 1, 3], "support": "Neutral", "priorities": ["Extended operating hours", "Enhanced security/police presence", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "\u00a340,000-\u00a359,999", "likert": [3, 4, 2, 2, 3, 4, 4, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "\u00a320,000-\u00a339,999", "likert": [4, 4, 4, 3, 3, 4, 3, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "25\u201334", "gender": "Female", "employment": "Employed full time", "mode": "Walking", "income": "\u00a360,000-\u00a379,999", "likert": [5, 4, 2, 1, 3, 3, 2, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Better integration with buses/trains/cycling"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [3, 3, 2, 2, 1, 2, 1, 1, 1], "support": "Neutral", "priorities": ["Extended operating hours", "More real-time information screens", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Female", "employment": "Unemployed", "mode": "Train", "income": "< \u00a320,000", "likert": [4, 3, 3, 4, 4, 2, 2, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence"]}, {"age": "55\u201364", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 3, 3, 3, 2, 4, 4, 1, 3], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": null, "gender": null, "employment": "Student", "mode": null, "income": null, "likert": [5, 2, 3, 4, 3, 5, 3, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["Better seating/shelter at stops", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "< \u00a320,000", "likert": [5, 2, 2, 4, 3, 3, 3, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Enhanced security/police presence", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "< \u00a320,000", "likert": [3, 4, 2, 3, 2, 4, 2, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 2, 3, 2, 3, 3, 2, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "\u00a340,000-\u00a359,999", "likert": [4, 5, 1, 4, 3, 4, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "< \u00a320,000", "likert": [3, 3, 4, 2, 4, 2, 5, 1, 3], "support": "Neutral", "priorities": ["Extended operating hours", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Car (Driver)", "income": "< \u00a320,000", "likert": [3, 3, 3, 3, 4, 3, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "Improved accessibility for people with disabilities"]}, {"age": "Prefer not to say", "gender": "Male", "employment": "Prefer not to say", "mode": "Bicycle", "income": "Prefer not to say", "likert": [3, 3, 2, 3, 2, 2, 2, 2, 2], "support": "Neutral", "priorities": ["More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Male", "employment": "Prefer not to say", "mode": "Bus", "income": "\u00a320,000-\u00a339,999", "likert": [5, 4, 3, 3, 3, 3, 3, 1, 3], "support": "No current line has too many issues", "priorities": ["Extended operating hours"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 1, 1, 1, 1, 1, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed part time", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [3, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 3, 2, 2, 1, 3, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["More real-time information screens"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Prefer not to say", "income": "Prefer not to say", "likert": [4, 4, 4, 4, 3, 4, 4, 5, 5], "support": "Neutral", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "Prefer not to say", "likert": [4, 3, 2, 2, 3, 3, 3, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "< \u00a320,000", "likert": [3, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "18\u201324", "gender": "Female", "employment": "Employed full time", "mode": "Bus", "income": "Prefer not to say", "likert": [3, 3, 3, 3, 3, 4, 3, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Prefer not to say", "employment": "Student", "mode": "Tram", "income": "\u00a360,000-\u00a379,999", "likert": [4, 3, 2, 2, 3, 2, 2, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Reduced fares"]}, {"age": null, "gender": null, "employment": null, "mode": null, "income": null, "likert": [3, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Car (Passenger)", "income": "\u00a320,000-\u00a339,999", "likert": [1, 1, 2, 2, 2, 2, 3, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 4, 4, 4, 4, 4, 4, 4, 4], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Cleaner stops and vehicles", "Enhanced security/police presence"]}, {"age": "Under 18", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [1, 1, 2, 1, 1, 1, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": null, "gender": null, "employment": null, "mode": null, "income": null, "likert": [1, 3, 2, 2, 2, 2, 2, 2, 2], "support": "Neutral", "priorities": ["Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [1, 3, 2, 3, 2, 3, 3, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops", "Improved accessibility for people with disabilities"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "\u00a340,000-\u00a359,999", "likert": [5, 4, 1, 4, 2, 2, 2, 1, 1], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "35\u201344", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "> \u00a3100,000", "likert": [5, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "Prefer not to say", "likert": [3, 3, 2, 2, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "< \u00a320,000", "likert": [3, 3, 1, 1, 1, 1, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bicycle", "income": "Prefer not to say", "likert": [3, 3, 3, 3, 3, 3, 3, 3, 3], "support": "No needed", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 4, 4, 2, 1, 4, 4, 2, 4], "support": "Neutral", "priorities": ["Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Bus", "income": "Prefer not to say", "likert": [2, 5, 2, 3, 4, 3, 2, 5, 3], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [2, 2, 4, 2, 2, 4, 2, 2, 2], "support": "Neutral", "priorities": ["More frequent services", "Cleaner stops and vehicles", "Better seating/shelter at stops"]}, {"age": null, "gender": null, "employment": null, "mode": null, "income": null, "likert": [3, 3, 3, 3, 2, 3, 2, 3, 1], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Car (Passenger)", "income": "\u00a340,000-\u00a359,999", "likert": [5, 4, 1, 2, 1, 3, 1, 1, 1], "support": "Neutral", "priorities": ["Better seating/shelter at stops", "Better integration with buses/trains/cycling"]}, {"age": "25\u201334", "gender": "Female", "employment": "Prefer not to say", "mode": "Car (Passenger)", "income": "Prefer not to say", "likert": [4, 2, 3, 3, 2, 3, 1, 1, 4], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "\u00a360,000-\u00a379,999", "likert": [3, 2, 3, 3, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Car (Passenger)", "income": "Prefer not to say", "likert": [2, 3, 2, 3, 1, 1, 5, 1, 2], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [4, 2, 5, 4, 2, 2, 3, 5, 1], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 3, 2, 4, 3, 3, 1, 2, 3], "support": "No current line has too many issues", "priorities": ["More real-time information screens", "Reduced fares"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Bus", "income": "Prefer not to say", "likert": [3, 3, 2, 3, 4, 3, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [1, 3, 3, 1, 2, 3, 3, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "More real-time information screens", "Enhanced security/police presence"]}, {"age": "55\u201364", "gender": "Male", "employment": "Prefer not to say", "mode": "Tram", "income": "< \u00a320,000", "likert": [1, 3, 2, 2, 3, 3, 2, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "< \u00a320,000", "likert": [3, 2, 2, 2, 1, 3, 3, 1, 1], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Bus", "income": "\u00a340,000-\u00a359,999", "likert": [5, 3, 1, 2, 3, 4, 1, 3, 3], "support": "Neutral", "priorities": ["More frequent services", "More real-time information screens", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "Prefer not to say", "likert": [3, 4, 3, 3, 3, 3, 3, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "\u00a320,000-\u00a339,999", "likert": [2, 4, 2, 3, 2, 4, 2, 2, 2], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "65 and above", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "< \u00a320,000", "likert": [2, 3, 2, 3, 1, 3, 4, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More real-time information screens", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": null, "likert": [4, 2, 2, 3, 3, 2, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [1, 1, 2, 2, 1, 4, 3, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours"]}, {"age": "Under 18", "gender": "Female", "employment": "Employed part time", "mode": "Tram", "income": "< \u00a320,000", "likert": [3, 3, 1, 1, 3, 3, 3, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours"]}, {"age": "25\u201334", "gender": "Prefer to self describe", "employment": "Self employed", "mode": "Walking", "income": "\u00a360,000-\u00a379,999", "likert": [4, 4, 5, 5, 3, 5, 5, 5, 4], "support": "No needed", "priorities": ["Cleaner stops and vehicles"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Train", "income": "< \u00a320,000", "likert": [4, 4, 3, 3, 4, 3, 1, 3, 1], "support": "Yes \u2013 strongly support", "priorities": ["More real-time information screens"]}, {"age": "55\u201364", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 3, 2, 3, 1, 2, 2, 1, 1], "support": "Neutral", "priorities": ["Cleaner stops and vehicles"]}, {"age": "45\u201354", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 3, 1, 3, 3, 3, 5, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More real-time information screens"]}, {"age": "25\u201334", "gender": "Female", "employment": "Employed full time", "mode": "Train", "income": "\u00a320,000-\u00a339,999", "likert": [1, 4, 4, 1, 4, 2, 2, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "55\u201364", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "< \u00a320,000", "likert": [1, 3, 2, 3, 3, 2, 1, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 3, 2, 2, 2, 2, 2, 2, 3], "support": "No current line has too many issues", "priorities": ["Extended operating hours", "Cleaner stops and vehicles", "Enhanced security/police presence"]}, {"age": "Prefer not to say", "gender": "Male", "employment": "Employed part time", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 2, 2, 2, 3, 2, 2, 3, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "55\u201364", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 3, 1, 2, 1, 3, 1, 2, 1], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "More real-time information screens", "Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Female", "employment": "Employed full time", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 2, 4, 3, 3, 5, 1, 2, 2], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Car (Driver)", "income": "> \u00a3100,000", "likert": [3, 4, 2, 3, 3, 3, 2, 2, 1], "support": "Neutral", "priorities": ["Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": null, "gender": null, "employment": null, "mode": null, "income": null, "likert": [3, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["Reduced fares"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [5, 1, 3, 2, 3, 4, 1, 3, 2], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Car (Passenger)", "income": "< \u00a320,000", "likert": [5, 3, 1, 3, 1, 2, 4, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Cleaner stops and vehicles", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "\u00a340,000-\u00a359,999", "likert": [2, 5, 5, 4, 1, 3, 3, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "More real-time information screens", "Enhanced security/police presence", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "\u00a340,000-\u00a359,999", "likert": [4, 2, 2, 1, 1, 3, 3, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 5, 4, 4, 1, 3, 3, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "More real-time information screens", "Better integration with buses/trains/cycling"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [1, 4, 3, 3, 3, 3, 1, 4, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [2, 1, 3, 3, 3, 4, 2, 2, 1], "support": "No needed", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "> \u00a3100,000", "likert": [3, 3, 1, 2, 1, 1, 1, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Car (Driver)", "income": "\u00a320,000-\u00a339,999", "likert": [1, 4, 4, 2, 2, 3, 3, 1, 4], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "\u00a320,000-\u00a339,999", "likert": [4, 3, 4, 3, 1, 3, 1, 2, 5], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 3, 1, 3, 2, 3, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Reduced fares"]}, {"age": "Prefer not to say", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "Prefer not to say", "likert": [5, 2, 2, 2, 1, 5, 3, 1, 3], "support": "Neutral", "priorities": ["Better seating/shelter at stops"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "\u00a340,000-\u00a359,999", "likert": [1, 1, 4, 2, 3, 3, 3, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 1, 3, 3, 2, 2, 1, 2, 1], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "45\u201354", "gender": "Female", "employment": "Unemployed", "mode": "Bus", "income": "Prefer not to say", "likert": [3, 5, 3, 2, 3, 1, 1, 2, 2], "support": "Neutral", "priorities": ["More frequent services", "More real-time information screens", "Better integration with buses/trains/cycling"]}, {"age": "45\u201354", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "< \u00a320,000", "likert": [3, 3, 3, 2, 1, 1, 2, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More real-time information screens"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Bicycle", "income": "> \u00a3100,000", "likert": [5, 3, 1, 1, 3, 2, 3, 3, 2], "support": "Neutral", "priorities": ["More frequent services", "More real-time information screens", "Reduced fares"]}, {"age": "18\u201324", "gender": "Prefer not to say", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 4, 3, 1, 4, 3, 1, 3, 2], "support": "No current line has too many issues", "priorities": ["Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Bus", "income": "\u00a320,000-\u00a339,999", "likert": [4, 3, 1, 2, 3, 3, 1, 4, 3], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [5, 2, 3, 4, 4, 4, 2, 5, 3], "support": "Neutral", "priorities": ["Better seating/shelter at stops"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "\u00a320,000-\u00a339,999", "likert": [1, 4, 2, 3, 4, 3, 3, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "Prefer not to say", "likert": [5, 5, 3, 3, 1, 3, 2, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "35\u201344", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "< \u00a320,000", "likert": [4, 5, 3, 1, 3, 4, 2, 1, 2], "support": "Neutral", "priorities": ["Cleaner stops and vehicles"]}, {"age": "45\u201354", "gender": "Female", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 3, 2, 2, 1, 3, 1, 2, 4], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "25\u201334", "gender": "Prefer not to say", "employment": "Employed full time", "mode": "Tram", "income": "< \u00a320,000", "likert": [3, 4, 2, 4, 1, 2, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "55\u201364", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "Prefer not to say", "likert": [1, 3, 4, 2, 3, 3, 3, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["Cleaner stops and vehicles"]}, {"age": "55\u201364", "gender": "Female", "employment": "Unemployed", "mode": "Tram", "income": "Prefer not to say", "likert": [4, 4, 4, 2, 2, 3, 3, 3, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed part time", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 5, 1, 2, 2, 3, 4, 1, 1], "support": "Neutral", "priorities": ["Cleaner stops and vehicles"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "\u00a320,000-\u00a339,999", "likert": [4, 4, 2, 1, 3, 4, 3, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed full time", "mode": "Walking", "income": "< \u00a320,000", "likert": [3, 4, 1, 2, 3, 4, 2, 5, 3], "support": "Neutral", "priorities": ["Better integration with buses/trains/cycling"]}, {"age": "18\u201324", "gender": "Female", "employment": "Student", "mode": "Bicycle", "income": "\u00a340,000-\u00a359,999", "likert": [4, 3, 2, 2, 2, 3, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Better seating/shelter at stops", "More real-time information screens"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed part time", "mode": "Tram", "income": "Prefer not to say", "likert": [3, 3, 2, 3, 1, 3, 2, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "< \u00a320,000", "likert": [3, 3, 2, 3, 3, 1, 2, 5, 1], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours", "More real-time information screens", "Enhanced security/police presence", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Car (Passenger)", "income": "\u00a380,000-\u00a399,999", "likert": [3, 5, 3, 2, 1, 1, 1, 1, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 3, 2, 4, 2, 4, 4, 1, 2], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Employed part time", "mode": "Bus", "income": "Prefer not to say", "likert": [2, 2, 2, 2, 2, 2, 2, 2, 2], "support": "Neutral", "priorities": ["More real-time information screens"]}, {"age": "25\u201334", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "< \u00a320,000", "likert": [4, 4, 2, 2, 2, 2, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["Extended operating hours", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "45\u201354", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [4, 3, 3, 3, 3, 4, 1, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Improved accessibility for people with disabilities"]}, {"age": "25\u201334", "gender": "Male", "employment": "Student", "mode": "Bicycle", "income": "< \u00a320,000", "likert": [3, 4, 2, 4, 2, 2, 1, 3, 2], "support": "Yes \u2013 strongly support", "priorities": ["Better integration with buses/trains/cycling"]}, {"age": "45\u201354", "gender": "Male", "employment": "Employed full time", "mode": "Tram", "income": "\u00a340,000-\u00a359,999", "likert": [1, 1, 1, 1, 1, 1, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services"]}, {"age": "45\u201354", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "Prefer not to say", "likert": [2, 2, 2, 2, 2, 2, 2, 2, 2], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "55\u201364", "gender": "Male", "employment": "Employed full time", "mode": "Car (Passenger)", "income": "\u00a320,000-\u00a339,999", "likert": [5, 3, 3, 3, 3, 2, 2, 2, 3], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": "18\u201324", "gender": "Prefer not to say", "employment": "Student", "mode": "Walking", "income": "\u00a320,000-\u00a339,999", "likert": [5, 5, 1, 1, 1, 1, 1, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "More real-time information screens", "Enhanced security/police presence", "Reduced fares"]}, {"age": "45\u201354", "gender": "Male", "employment": "Employed full time", "mode": "Car (Driver)", "income": "> \u00a3100,000", "likert": [5, 5, 1, 1, 1, 1, 1, 3, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "More real-time information screens", "Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Female", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [5, 5, 2, 2, 1, 1, 2, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["Enhanced security/police presence", "Reduced fares"]}, {"age": "45\u201354", "gender": "Prefer not to say", "employment": "Employed full time", "mode": "Car (Driver)", "income": "\u00a380,000-\u00a399,999", "likert": [4, 5, 1, 1, 3, 2, 2, 1, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Improved accessibility for people with disabilities", "Enhanced security/police presence"]}, {"age": "25\u201334", "gender": "Prefer not to say", "employment": "Employed part time", "mode": "Bus", "income": "< \u00a320,000", "likert": [5, 4, 1, 1, 1, 2, 2, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "More real-time information screens", "Reduced fares"]}, {"age": "65 and above", "gender": "Female", "employment": "Retired", "mode": "Car (Passenger)", "income": "Prefer not to say", "likert": [4, 4, 2, 2, 2, 2, 2, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles", "Better seating/shelter at stops", "More real-time information screens", "Improved accessibility for people with disabilities", "Enhanced security/police presence", "Better integration with buses/trains/cycling", "Reduced fares"]}, {"age": null, "gender": null, "employment": null, "mode": null, "income": null, "likert": [4, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["Enhanced security/police presence"]}, {"age": "35\u201344", "gender": "Female", "employment": "Unemployed", "mode": "Car (Passenger)", "income": "\u00a360,000-\u00a379,999", "likert": [3, 3, 3, 3, 3, 3, 3, 3, 3], "support": "Neutral", "priorities": ["More real-time information screens"]}, {"age": null, "gender": null, "employment": null, "mode": null, "income": null, "likert": [4, 4, 3, 3, 3, 3, 3, 4, 2], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Car (Passenger)", "income": "Prefer not to say", "likert": [3, 2, 4, 3, 1, 2, 2, 2, 5], "support": "Neutral", "priorities": ["More frequent services", "Extended operating hours"]}, {"age": "35\u201344", "gender": "Male", "employment": "Employed full time", "mode": "Train", "income": "Prefer not to say", "likert": [1, 3, 3, 3, 3, 5, 2, 1, 3], "support": "Neutral", "priorities": ["Better integration with buses/trains/cycling"]}, {"age": "55\u201364", "gender": "Male", "employment": "Student", "mode": "Bus", "income": "> \u00a3100,000", "likert": [5, 3, 2, 3, 1, 2, 3, 2, 3], "support": "Neutral", "priorities": ["More frequent services"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "\u00a380,000-\u00a399,999", "likert": [4, 5, 2, 2, 1, 5, 2, 1, 3], "support": "Neutral", "priorities": ["Cleaner stops and vehicles"]}, {"age": "55\u201364", "gender": "Male", "employment": "Student", "mode": "Walking", "income": "Prefer not to say", "likert": [4, 3, 3, 3, 1, 1, 3, 2, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Better seating/shelter at stops", "Improved accessibility for people with disabilities"]}, {"age": "18\u201324", "gender": "Male", "employment": "Student", "mode": "Tram", "income": "< \u00a320,000", "likert": [4, 5, 2, 2, 3, 4, 3, 1, 2], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours", "Cleaner stops and vehicles"]}, {"age": "35\u201344", "gender": "Female", "employment": "Employed full time", "mode": "Tram", "income": "\u00a320,000-\u00a339,999", "likert": [5, 5, 1, 1, 1, 2, 1, 2, 1], "support": "Yes \u2013 strongly support", "priorities": ["More frequent services", "Extended operating hours"]}]
+;
+</script>
+<script>
+/* ===================== Constants ===================== */
+const OKABE = {
+  blue:'#0072B2', amber:'#E69F00', green:'#009E73', pink:'#CC79A7',
+  sky:'#56B4E9', vermilion:'#D55E00', yellow:'#F0E442', gray:'#999999'
+};
+const SERIES_COLORS = [OKABE.blue, OKABE.amber, OKABE.green, OKABE.pink, OKABE.sky, OKABE.vermilion, OKABE.yellow, OKABE.gray];
+
+const AGE_ORDER = ['Under 18','18–24','25–34','35–44','45–54','55–64','65 and above'];
+const INCOME_ORDER = ['< £20,000','£20,000-£39,999','£40,000-£59,999','£60,000-£79,999','£80,000-£99,999','> £100,000'];
+const EMP_ORDER = ['Student','Employed full time','Employed part time','Self employed','Unemployed','Retired'];
+const MODE_ORDER = ['Tram','Walking','Bus','Car (Driver)','Car (Passenger)','Train','Bicycle'];
+const GENDER_ORDER = ['Male','Female','Prefer to self describe'];
+const SUPPORT_ORDER = ['Yes – strongly support','Neutral','No current line has too many issues','No needed'];
+const SUPPORT_LABEL = {
+  'Yes – strongly support':'Strongly support',
+  'Neutral':'Neutral',
+  'No current line has too many issues':'No – too many issues already',
+  'No needed':'No – not needed'
+};
+const LIKERT_LABELS = [
+  '1. No extension needed',
+  '2. Created more congestion',
+  '3. Frequency needs improvement',
+  '4. Wayfinding/signage needs improvement',
+  '5. Safety/security needs improvement',
+  '6. Overlooked vulnerable/marginalised groups',
+  '7. Want more community involvement',
+  '8. Better cycling/walking integration',
+  '9. Better customer support/reporting needed'
+];
+const TOP_PRIORITIES = [
+  'More frequent services','Extended operating hours','More real-time information screens',
+  'Better seating/shelter at stops','Reduced fares','Enhanced security/police presence',
+  'Cleaner stops and vehicles','Better integration with buses/trains/cycling',
+  'Improved accessibility for people with disabilities'
+];
+const MODE_GROUP_MAP = {
+  'Tram':'Tram','Walking':'Walking','Car (Driver)':'Car','Car (Passenger)':'Car',
+  'Bus':'Bus/Train','Train':'Bus/Train','Bicycle':'Bicycle'
+};
+const MODE_GROUP_ORDER = ['Tram','Walking','Car','Bus/Train','Bicycle'];
+const LOWN = 10;
+
+/* ===================== State ===================== */
+const filters = { age:new Set(), gender:new Set(), employment:new Set(), income:new Set() };
+let cmpMode = 'age';      // section 2 compare dimension
+let cmpLikert = 'age';    // section 3
+let chartRefs = {};       // Chart.js instances keyed by canvas id
+
+/* ===================== Helpers ===================== */
+function applyFilters(data){
+  return data.filter(r=>{
+    if(filters.age.size && !filters.age.has(r.age)) return false;
+    if(filters.gender.size && !filters.gender.has(r.gender)) return false;
+    if(filters.employment.size && !filters.employment.has(r.employment)) return false;
+    if(filters.income.size && !filters.income.has(r.income)) return false;
+    return true;
+  });
+}
+function countBy(data, key, order){
+  const counts = {};
+  data.forEach(r=>{ const v=r[key]; if(v==null) return; counts[v]=(counts[v]||0)+1; });
+  const keys = order ? order.filter(k=>counts[k]!=null) : Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  return keys.map(k=>({label:k, n:counts[k]||0}));
+}
+function fmtPct(v){ return (Math.round(v*10)/10).toFixed(1); }
+function nStar(n){ return n < LOWN ? ' *' : ''; }
+function destroyChart(id){ if(chartRefs[id]){ chartRefs[id].destroy(); delete chartRefs[id]; } }
+function lerp(a,b,t){ return a + (b-a)*t; }
+function hexToRgb(h){ h=h.replace('#',''); return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]; }
+function rgbToHex(r,g,b){ return '#'+[r,g,b].map(x=>Math.round(x).toString(16).padStart(2,'0')).join(''); }
+function colorScale(t, c0, c1){ // t in 0..1
+  const a=hexToRgb(c0), b=hexToRgb(c1);
+  return rgbToHex(lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t));
+}
+function divergingColor(v, lo=1, mid=3, hi=5){ // blue -> white -> orange
+  if(v<=mid){ const t=(v-lo)/(mid-lo); return colorScale(t, OKABE.blue, '#FFFFFF'); }
+  const t=(v-mid)/(hi-mid); return colorScale(t, '#FFFFFF', OKABE.vermilion);
+}
+function textOnColor(hex){
+  const [r,g,b]=hexToRgb(hex);
+  const lum = (0.299*r+0.587*g+0.114*b)/255;
+  return lum < 0.55 ? '#fff' : '#131A24';
+}
+
+/* ===================== Filter bar ===================== */
+function buildFilterChips(){
+  const dims = [
+    {key:'age', order:AGE_ORDER, elId:'chips-age'},
+    {key:'gender', order:GENDER_ORDER, elId:'chips-gender'},
+    {key:'employment', order:EMP_ORDER, elId:'chips-employment'},
+    {key:'income', order:INCOME_ORDER, elId:'chips-income'},
+  ];
+  dims.forEach(d=>{
+    const counts = countBy(RAW, d.key, d.order);
+    const el = document.getElementById(d.elId);
+    el.innerHTML = counts.map(c=>{
+      const active = filters[d.key].has(c.label) ? 'active' : '';
+      return `<button class="chip ${active}" data-dim="${d.key}" data-val="${encodeURIComponent(c.label)}">${c.label}<span class="chip-n">${c.n}</span></button>`;
+    }).join('');
+  });
+  document.querySelectorAll('.chip').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const dim = btn.dataset.dim, val = decodeURIComponent(btn.dataset.val);
+      if(filters[dim].has(val)) filters[dim].delete(val); else filters[dim].add(val);
+      btn.classList.toggle('active');
+      renderAll();
+    });
+  });
+}
+function resetFilters(){
+  Object.keys(filters).forEach(k=>filters[k].clear());
+  document.querySelectorAll('.chip').forEach(b=>b.classList.remove('active'));
+  renderAll();
+}
+
+/* ===================== KPI strip ===================== */
+function renderKPIs(data){
+  const n = data.length;
+  const withGender = data.filter(r=>r.gender!=null);
+  const male = withGender.length ? withGender.filter(r=>r.gender==='Male').length/withGender.length*100 : 0;
+  const withMode = data.filter(r=>r.mode!=null && r.mode!=='Prefer not to say');
+  const tram = withMode.length ? withMode.filter(r=>r.mode==='Tram').length/withMode.length*100 : 0;
+  const withSupport = data.filter(r=>r.support!=null);
+  const support = withSupport.length ? withSupport.filter(r=>r.support==='Yes – strongly support').length/withSupport.length*100 : 0;
+  const withEmp = data.filter(r=>r.employment!=null);
+  const student = withEmp.length ? withEmp.filter(r=>r.employment==='Student').length/withEmp.length*100 : 0;
+
+  const kpis = [
+    {label:'Respondents (filtered)', value:n, unit:'', sub:`of 183 total`},
+    {label:'Male', value: withGender.length? fmtPct(male):'—', unit:'%', sub:`n=${withGender.length} reporting gender`},
+    {label:'Student', value: withEmp.length? fmtPct(student):'—', unit:'%', sub:`n=${withEmp.length} reporting employment`},
+    {label:'Tram primary mode', value: withMode.length? fmtPct(tram):'—', unit:'%', sub:`n=${withMode.length} reporting mode`},
+    {label:'Strongly support extension', value: withSupport.length? fmtPct(support):'—', unit:'%', sub:`n=${withSupport.length} reporting`},
+  ];
+  document.getElementById('kpi-strip').innerHTML = kpis.map(k=>`
+    <div class="kpi">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.value}<span class="kpi-unit">${k.unit}</span></div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+/* ===================== Section 1: Demographic profile ===================== */
+function renderDemographics(data){
+  const dims = [
+    {key:'age', order:AGE_ORDER, title:'Age group'},
+    {key:'gender', order:GENDER_ORDER, title:'Gender'},
+    {key:'employment', order:EMP_ORDER, title:'Employment status'},
+    {key:'income', order:INCOME_ORDER, title:'Household income'},
+  ];
+  const container = document.getElementById('demo-grid');
+  const maxes = dims.map(d=>{
+    const c = countBy(data, d.key, d.order);
+    return Math.max(1, ...c.map(x=>x.n));
+  });
+  container.innerHTML = dims.map((d,i)=>{
+    const counts = countBy(data, d.key, d.order);
+    const max = maxes[i];
+    const rows = counts.map(c=>{
+      const pct = c.n/max*100;
+      const low = c.n < LOWN ? 'low' : '';
+      return `<div class="demo-bar-row">
+        <div class="db-label">${c.label}</div>
+        <div class="db-track"><div class="db-fill ${low}" style="width:${pct}%"></div></div>
+        <div class="db-n">n=${c.n}${nStar(c.n)}</div>
+      </div>`;
+    }).join('');
+    return `<div class="demo-card"><h5>${d.title}</h5>${rows || '<div class="empty-state">No data</div>'}</div>`;
+  }).join('');
+
+  const missing = 183 - data.filter(r=>r.age!=null).length; // just informative on unfiltered basis handled elsewhere
+  document.getElementById('demo-interpret').innerHTML =
+    `Showing <b>${data.length}</b> respondents matching the current filters. Bars scale to the largest category within each panel; ` +
+    `<span class="flag">orange bars flag n&lt;10</span> — read those subgroups as indicative only. ` +
+    `Toggle chips above to slice any chart on this page by age, gender, employment or income simultaneously.`;
+}
+
+/* ===================== Section 2: Mode crosstab heatmap ===================== */
+function renderModeCrosstab(data){
+  const dimMeta = {
+    age:{order:AGE_ORDER, label:'Age group'},
+    gender:{order:GENDER_ORDER, label:'Gender'},
+    employment:{order:EMP_ORDER, label:'Employment status'},
+  };
+  const meta = dimMeta[cmpMode];
+  const sub = data.filter(r=>r[cmpMode]!=null && r[cmpMode]!=='Prefer not to say' && r.mode!=null && r.mode!=='Prefer not to say');
+  const rows = meta.order.filter(cat=>sub.some(r=>r[cmpMode]===cat));
+
+  const target = document.getElementById('mode-heatmap');
+  if(!rows.length){ target.innerHTML = '<div class="empty-state">No data for current filter selection</div>'; document.getElementById('mode-interpret').innerHTML=''; return; }
+
+  let html = '<table class="heatmap"><thead><tr><th class="rowhead"></th>' +
+    MODE_ORDER.map(m=>`<th>${m}</th>`).join('') + '</tr></thead><tbody>';
+
+  let topCells = [];
+  rows.forEach(cat=>{
+    const catRows = sub.filter(r=>r[cmpMode]===cat);
+    const n = catRows.length;
+    html += `<tr><th class="rowhead">${cat}<br><span style="font-weight:400;color:var(--muted2);font-size:10.5px;font-family:'IBM Plex Mono',monospace">n=${n}${nStar(n)}</span></th>`;
+    MODE_ORDER.forEach(mode=>{
+      const cnt = catRows.filter(r=>r.mode===mode).length;
+      const pct = n? cnt/n*100 : 0;
+      const bg = colorScale(pct/100, '#FFFFFF', OKABE.blue);
+      const fg = textOnColor(bg);
+      const low = n<LOWN ? `<span class="lowflag">*</span>` : '';
+      html += `<td class="cell" style="background:${bg};color:${fg}">${pct.toFixed(0)}%${low}</td>`;
+      if(n>=LOWN) topCells.push({cat,mode,pct,n});
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  target.innerHTML = html;
+
+  topCells.sort((a,b)=>b.pct-a.pct);
+  const best = topCells[0];
+  document.getElementById('mode-interpret').innerHTML = best ?
+    `Among well-populated groups (n≥10), <b>${best.cat}</b> shows the highest concentration for a single mode: <b>${best.pct.toFixed(0)}%</b> use <b>${best.mode}</b> as their primary mode (n=${best.n}). ` +
+    `Cells with <span class="flag">n&lt;10 (*)</span> are shown but should not be read as real concentration — they can flip entirely on one or two respondents.` :
+    `Not enough data in well-populated groups to characterise concentration under the current filters.`;
+}
+
+/* ===================== Section 3: Likert heatmap ===================== */
+function renderLikert(data){
+  const dimMeta = {
+    age:{order:AGE_ORDER},
+    employment:{order:EMP_ORDER},
+  };
+  const meta = dimMeta[cmpLikert];
+  const sub = data.filter(r=>r[cmpLikert]!=null && r[cmpLikert]!=='Prefer not to say' && r.likert && r.likert.every(v=>v!=null));
+  const rows = meta.order.filter(cat=>sub.some(r=>r[cmpLikert]===cat));
+  const target = document.getElementById('likert-heatmap');
+  if(!rows.length){ target.innerHTML='<div class="empty-state">No data for current filter selection</div>'; document.getElementById('likert-interpret').innerHTML=''; return; }
+
+  let html = '<table class="heatmap"><thead><tr><th class="rowhead"></th>' +
+    LIKERT_LABELS.map((l,i)=>`<th title="${l}">Q${i+1}</th>`).join('') + '</tr></thead><tbody>';
+
+  let spreadInfo = [];
+  rows.forEach(cat=>{
+    const catRows = sub.filter(r=>r[cmpLikert]===cat);
+    const n = catRows.length;
+    html += `<tr><th class="rowhead">${cat}<br><span style="font-weight:400;color:var(--muted2);font-size:10.5px;font-family:'IBM Plex Mono',monospace">n=${n}${nStar(n)}</span></th>`;
+    const means = [];
+    for(let q=0; q<9; q++){
+      const mean = catRows.reduce((s,r)=>s+r.likert[q],0)/n;
+      means.push(mean);
+      const bg = divergingColor(mean);
+      const fg = textOnColor(bg);
+      const low = n<LOWN ? `<span class="lowflag">*</span>` : '';
+      html += `<td class="cell" style="background:${bg};color:${fg}">${mean.toFixed(1)}${low}</td>`;
+    }
+    html += '</tr>';
+    if(n>=LOWN) spreadInfo.push({cat, means, n});
+  });
+  html += '</tbody></table>';
+  target.innerHTML = html;
+
+  // legend list
+  document.getElementById('likert-legend').innerHTML = LIKERT_LABELS.map((l,i)=>`<div class="lc"><b style="font-family:'IBM Plex Mono',monospace;color:var(--blue-deep)">Q${i+1}</b>&nbsp;${l}</div>`).join('');
+
+  let msg = 'Not enough well-populated groups under the current filters to compare reliably.';
+  if(spreadInfo.length>=2){
+    // find statement with widest spread across well-populated groups
+    let widest = {q:0, spread:-1};
+    for(let q=0;q<9;q++){
+      const vals = spreadInfo.map(s=>s.means[q]);
+      const spread = Math.max(...vals)-Math.min(...vals);
+      if(spread>widest.spread) widest={q, spread};
+    }
+    const sorted = [...spreadInfo].sort((a,b)=>b.means[widest.q]-a.means[widest.q]);
+    msg = `Among groups with n≥10, the statement with the widest spread is <b>“${LIKERT_LABELS[widest.q]}”</b> ` +
+      `(${sorted[0].cat}: ${sorted[0].means[widest.q].toFixed(1)} vs ${sorted[sorted.length-1].cat}: ${sorted[sorted.length-1].means[widest.q].toFixed(1)}). ` +
+      `Most other scores cluster within a narrow band near the neutral midpoint (3). <span class="flag">Groups marked * (n&lt;10)</span> can look extreme purely from small samples — treat them as illustrative, not robust.`;
+  }
+  document.getElementById('likert-interpret').innerHTML = msg;
+}
+
+/* ===================== Section 4: Support stacked bar ===================== */
+function renderSupport(data){
+  const specs = [
+    {key:'age', order:AGE_ORDER, canvas:'support-age-chart', title:'By age group'},
+    {key:'income', order:INCOME_ORDER, canvas:'support-income-chart', title:'By income band'},
+  ];
+  let summary = [];
+  specs.forEach(spec=>{
+    const sub = data.filter(r=>r[spec.key]!=null && r[spec.key]!=='Prefer not to say' && r.support!=null);
+    const cats = spec.order.filter(c=>sub.some(r=>r[spec.key]===c));
+    destroyChart(spec.canvas);
+    const ctx = document.getElementById(spec.canvas);
+    if(!cats.length){ return; }
+    const datasets = SUPPORT_ORDER.map((s,i)=>({
+      label: SUPPORT_LABEL[s],
+      data: cats.map(c=>{
+        const catRows = sub.filter(r=>r[spec.key]===c);
+        const n = catRows.length;
+        return n ? catRows.filter(r=>r.support===s).length/n*100 : 0;
+      }),
+      backgroundColor: [OKABE.blue, OKABE.sky, OKABE.amber, OKABE.vermilion][i],
+      stack:'s'
+    }));
+    const nPerCat = cats.map(c=>sub.filter(r=>r[spec.key]===c).length);
+    chartRefs[spec.canvas] = new Chart(ctx, {
+      type:'bar',
+      data:{ labels: cats.map((c,i)=>`${c} (n=${nPerCat[i]}${nStar(nPerCat[i])})`), datasets },
+      options:{
+        indexAxis:'y',
+        responsive:true,
+        maintainAspectRatio:false,
+        scales:{
+          x:{ stacked:true, min:0, max:100, ticks:{callback:v=>v+'%', font:{family:'IBM Plex Mono'}}, grid:{color:'#EEF1F4'} },
+          y:{ stacked:true, ticks:{font:{size:11}} }
+        },
+        plugins:{
+          legend:{display:false},
+          tooltip:{callbacks:{label:(ctx)=>`${ctx.dataset.label}: ${ctx.parsed.x.toFixed(1)}%`}}
+        }
+      }
+    });
+    // find biggest opposition or biggest strong-support gap for narrative
+    const strongIdx = 0;
+    let maxV=-1,maxCat=null,minV=101,minCat=null;
+    cats.forEach((c,i)=>{
+      if(nPerCat[i]<LOWN) return;
+      const v = datasets[strongIdx].data[i];
+      if(v>maxV){maxV=v;maxCat=c;}
+      if(v<minV){minV=v;minCat=c;}
+    });
+    if(maxCat) summary.push(`${spec.title.replace('By ','')}: strong support ranges from ${minV.toFixed(0)}% (${minCat}) to ${maxV.toFixed(0)}% (${maxCat}) among well-populated groups`);
+  });
+  document.getElementById('support-interpret').innerHTML =
+    (summary.length ? summary.map(s=>`<b>${s}</b>`).join('. ') + '. ' : '') +
+    `Opposition ("no" responses) is negligible everywhere in this sample — under 5% in almost every subgroup. <span class="flag">Bands marked * (n&lt;10)</span> can swing 20+ points on a single response.`;
+}
+
+/* ===================== Section 5: Priorities grouped bar ===================== */
+function renderPriorities(data){
+  const sub = data.filter(r=>r.age!=null && r.age!=='Prefer not to say' && r.priorities && r.priorities.length);
+  const cats = AGE_ORDER.filter(c=>sub.some(r=>r.age===c));
+  destroyChart('priorities-chart');
+  const ctx = document.getElementById('priorities-chart');
+  const legendEl = document.getElementById('priorities-legend');
+  if(!cats.length){ document.getElementById('priorities-interpret').innerHTML='No data for current filter selection.'; legendEl.innerHTML=''; return; }
+
+  const nPerCat = {};
+  cats.forEach(c=>{ nPerCat[c]=sub.filter(r=>r.age===c).length; });
+
+  const datasets = cats.map((c,i)=>{
+    const catRows = sub.filter(r=>r.age===c);
+    const n = catRows.length;
+    return {
+      label:`${c} (n=${n}${nStar(n)})`,
+      data: TOP_PRIORITIES.map(p=> n? catRows.filter(r=>r.priorities.includes(p)).length/n*100 : 0),
+      backgroundColor: SERIES_COLORS[i % SERIES_COLORS.length]
+    };
+  });
+
+  chartRefs['priorities-chart'] = new Chart(ctx, {
+    type:'bar',
+    data:{ labels: TOP_PRIORITIES.map(p=>p.length>26? p.slice(0,24)+'…':p), datasets },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{ ticks:{font:{size:10}, maxRotation:35, minRotation:35} },
+        y:{ ticks:{callback:v=>v+'%', font:{family:'IBM Plex Mono', size:10}}, grid:{color:'#EEF1F4'} }
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            title:(items)=>TOP_PRIORITIES[items[0].dataIndex],
+            label:(ctx)=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(0)}%`
+          }
+        }
+      }
+    }
+  });
+  legendEl.innerHTML = cats.map((c,i)=>`<div class="lc"><span class="sw" style="background:${SERIES_COLORS[i%SERIES_COLORS.length]}"></span>${c} (n=${nPerCat[c]}${nStar(nPerCat[c])})</div>`).join('');
+
+  // narrative: top priority overall + biggest divergence
+  const overallCounts = TOP_PRIORITIES.map(p=>sub.filter(r=>r.priorities.includes(p)).length);
+  const topIdx = overallCounts.indexOf(Math.max(...overallCounts));
+  document.getElementById('priorities-interpret').innerHTML =
+    `<b>${TOP_PRIORITIES[topIdx]}</b> is the most commonly selected priority overall under the current filter (${sub.filter(r=>r.priorities.includes(TOP_PRIORITIES[topIdx])).length} of ${sub.length} respondents). ` +
+    `Use the legend to compare age groups directly — divergences of 15–20 points between adjacent bars are worth noting, but treat any series backed by n&lt;10 as indicative only.`;
+}
+
+/* ===================== Section 6: Income x mode ===================== */
+function renderIncomeMode(data){
+  const sub = data.filter(r=>r.income!=null && r.income!=='Prefer not to say' && r.mode!=null && r.mode!=='Prefer not to say');
+  const cats = INCOME_ORDER.filter(c=>sub.some(r=>r.income===c));
+  destroyChart('income-mode-chart');
+  const ctx = document.getElementById('income-mode-chart');
+  if(!cats.length){ document.getElementById('income-interpret').innerHTML='No data for current filter selection.'; return; }
+
+  const nPerCat = {};
+  cats.forEach(c=>{ nPerCat[c]=sub.filter(r=>r.income===c).length; });
+
+  const datasets = MODE_GROUP_ORDER.map((mg,i)=>({
+    label: mg,
+    data: cats.map(c=>{
+      const catRows = sub.filter(r=>r.income===c);
+      const n = catRows.length;
+      return n? catRows.filter(r=>MODE_GROUP_MAP[r.mode]===mg).length/n*100 : 0;
+    }),
+    backgroundColor: SERIES_COLORS[i % SERIES_COLORS.length]
+  }));
+
+  chartRefs['income-mode-chart'] = new Chart(ctx, {
+    type:'bar',
+    data:{ labels: cats.map(c=>`${c}\n(n=${nPerCat[c]}${nStar(nPerCat[c])})`), datasets },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{ ticks:{font:{size:10.5}} },
+        y:{ ticks:{callback:v=>v+'%', font:{family:'IBM Plex Mono', size:10}}, grid:{color:'#EEF1F4'} }
+      },
+      plugins:{
+        legend:{position:'bottom', labels:{boxWidth:11, font:{size:11}}},
+        tooltip:{callbacks:{label:(ctx)=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(0)}%`}}
+      }
+    }
+  });
+
+  document.getElementById('income-interpret').innerHTML =
+    `Tram share sits in a fairly similar 30–40% band across the three best-populated income groups (under £60,000). ` +
+    `<span class="flag">Bands marked * (n&lt;10)</span> — £60,000–£79,999, £80,000–£99,999 and &gt;£100,000 — are single-respondent-sensitive; the apparent rise in car use at the top of the income scale is suggestive at best given n=${nPerCat['> £100,000']||0} there.`;
+}
+
+/* ===================== Toggle wiring ===================== */
+function wireToggles(){
+  document.querySelectorAll('#mode-toggle .toggle-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('#mode-toggle .toggle-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      cmpMode = btn.dataset.val;
+      renderModeCrosstab(applyFilters(RAW));
+    });
+  });
+  document.querySelectorAll('#likert-toggle .toggle-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('#likert-toggle .toggle-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      cmpLikert = btn.dataset.val;
+      renderLikert(applyFilters(RAW));
+    });
+  });
+  document.getElementById('reset-filters').addEventListener('click', resetFilters);
+}
+
+/* ===================== Master render ===================== */
+function renderAll(){
+  const data = applyFilters(RAW);
+  renderKPIs(data);
+  renderDemographics(data);
+  renderModeCrosstab(data);
+  renderLikert(data);
+  renderSupport(data);
+  renderPriorities(data);
+  renderIncomeMode(data);
+  buildFilterChips(); // refresh counts (reflect available n per chip against full RAW, chip active state preserved)
+}
+
+/* ===================== Init ===================== */
+document.addEventListener('DOMContentLoaded', ()=>{
+  buildFilterChips();
+  wireToggles();
+  renderAll();
+});
+
+</script>
+</body>
+</html>
